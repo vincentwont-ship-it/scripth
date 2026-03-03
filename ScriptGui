@@ -1,0 +1,344 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+local TS = game:GetService("TweenService")
+local HS = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local Camera = workspace.CurrentCamera
+
+local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local theme = {
+    bg           = Color3.fromRGB(16, 16, 22),
+    card         = Color3.fromRGB(24, 24, 32),
+    accent       = Color3.fromRGB(0, 175, 255),
+    accent_dark  = Color3.fromRGB(0, 125, 190),
+    text         = Color3.fromRGB(240, 240, 255),
+    text_dim     = Color3.fromRGB(150, 150, 175),
+    stroke       = Color3.fromRGB(55, 55, 70),
+    hover        = Color3.fromRGB(40, 40, 55),
+    pressed      = Color3.fromRGB(32, 32, 45),
+}
+
+local function tween(obj, props, t, easingStyle, easingDir)
+    local ti = TweenInfo.new(t or 0.28, easingStyle or Enum.EasingStyle.Sine, easingDir or Enum.EasingDirection.Out)
+    TS:Create(obj, ti, props):Play()
+end
+
+local function corner(parent, r) local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0,r or 10) c.Parent = parent return c end
+local function stroke(parent, t, c) local s = Instance.new("UIStroke") s.Thickness = t or 1.5 s.Color = c or theme.stroke s.Transparency = 0.45 s.Parent = parent return s end
+local function shadow(parent)
+    local sh = Instance.new("ImageLabel")
+    sh.Size = UDim2.new(1,30,1,30) sh.Position = UDim2.new(0,-15,0,-15)
+    sh.BackgroundTransparency = 1 sh.Image = "rbxassetid://6014261993" sh.ImageColor3 = Color3.new(0,0,0)
+    sh.ImageTransparency = 0.7 sh.ScaleType = Enum.ScaleType.Slice sh.SliceCenter = Rect.new(49,49,450,450)
+    sh.ZIndex = -2 sh.Parent = parent
+end
+
+local gui = Instance.new("ScreenGui") gui.Name = "EliteUI" gui.ResetOnSpawn = false gui.Parent = playerGui
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0,560,0,420) main.Position = UDim2.new(0.5,-280,0.5,-210)
+main.BackgroundColor3 = theme.bg main.BorderSizePixel = 0 main.ClipsDescendants = true
+main.Active = true main.Draggable = true main.Parent = gui
+corner(main,16) stroke(main,2,theme.accent) shadow(main)
+
+local titleBar = Instance.new("Frame") titleBar.Size = UDim2.new(1,0,0,48) titleBar.BackgroundColor3 = theme.card titleBar.Parent = main
+corner(titleBar,16)
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1,-80,1,0) titleLbl.Position = UDim2.new(0,20,0,0)
+titleLbl.BackgroundTransparency = 1 titleLbl.Font = Enum.Font.GothamBlack titleLbl.TextSize = 20
+titleLbl.TextColor3 = theme.text titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Text = "ELITE INTERFACE" titleLbl.Parent = titleBar
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0,36,0,36) close.Position = UDim2.new(1,-48,0.5,-18)
+close.BackgroundColor3 = Color3.fromRGB(210,50,50) close.Text = "×" close.TextColor3 = Color3.new(1,1,1)
+close.Font = Enum.Font.GothamBold close.TextSize = 24 close.Parent = titleBar
+corner(close,10)
+
+close.MouseButton1Click:Connect(function()
+    tween(main, {Position = UDim2.new(0.5,-280,1.5,0), BackgroundTransparency = 1}, 0.55, Enum.EasingStyle.Back)
+    task.delay(0.6, gui.Destroy, gui)
+end)
+
+local tabBar = Instance.new("Frame") tabBar.Size = UDim2.new(1,0,0,54) tabBar.Position = UDim2.new(0,0,0,48)
+tabBar.BackgroundTransparency = 1 tabBar.Parent = main
+
+local tabList = Instance.new("UIListLayout") tabList.FillDirection = Enum.FillDirection.Horizontal
+tabList.HorizontalAlignment = Enum.HorizontalAlignment.Center tabList.Padding = UDim.new(0,12) tabList.Parent = tabBar
+
+local content = Instance.new("Frame") content.Size = UDim2.new(1,0,1,-102) content.Position = UDim2.new(0,0,0,102)
+content.BackgroundTransparency = 1 content.Parent = main
+
+local tabPages, currentTabBtn = {}, nil
+
+local function makeTab(name)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0,124,0,42) btn.BackgroundColor3 = theme.card btn.BorderSizePixel = 0
+    btn.Font = Enum.Font.GothamSemibold btn.Text = name btn.TextColor3 = theme.text_dim btn.TextSize = 16
+    btn.AutoButtonColor = false btn.Parent = tabBar
+    corner(btn,12) stroke(btn)
+
+    local ind = Instance.new("Frame") ind.Size = UDim2.new(0.5,0,0,4) ind.Position = UDim2.new(0.25,0,1,-6)
+    ind.BackgroundColor3 = theme.accent ind.BorderSizePixel = 0 ind.Visible = false ind.Parent = btn
+    corner(ind,2)
+
+    btn.MouseEnter:Connect(function() if btn ~= currentTabBtn then tween(btn,{BackgroundColor3=theme.hover,TextColor3=theme.text}) end end)
+    btn.MouseLeave:Connect(function() if btn ~= currentTabBtn then tween(btn,{BackgroundColor3=theme.card,TextColor3=theme.text_dim}) end end)
+
+    btn.MouseButton1Click:Connect(function()
+        if currentTabBtn then
+            tween(currentTabBtn,{BackgroundColor3=theme.card,TextColor3=theme.text_dim})
+            currentTabBtn.Frame.Visible = false
+        end
+        currentTabBtn = btn
+        tween(btn,{BackgroundColor3=theme.accent_dark,TextColor3=Color3.new(1,1,1)})
+        ind.Visible = true
+
+        for _,p in pairs(tabPages) do p.Visible = false end
+        tabPages[name].Visible = true
+    end)
+
+    local page = Instance.new("ScrollingFrame")
+    page.Size = UDim2.new(1,0,1,0) page.BackgroundTransparency = 1 page.ScrollBarThickness = 5
+    page.ScrollBarImageColor3 = theme.accent page.Visible = false page.Parent = content
+
+    local ll = Instance.new("UIListLayout") ll.Padding = UDim.new(0,14) ll.HorizontalAlignment = Enum.HorizontalAlignment.Center ll.Parent = page
+    local pad = Instance.new("UIPadding") pad.PaddingTop = pad.PaddingBottom = UDim.new(0,20)
+    pad.PaddingLeft = pad.PaddingRight = UDim.new(0,24) pad.Parent = page
+
+    tabPages[name] = page
+    return btn, page
+end
+
+for _,n in ipairs({"Movement","Visuals","Misc","Settings"}) do makeTab(n) end
+tabBar:FindFirstChildWhichIsA("TextButton"):MouseButton1Click:Fire()
+
+local function Toggle(parent, text, callback)
+    local f = Instance.new("Frame") f.Size = UDim2.new(1,0,0,48) f.BackgroundColor3 = theme.card f.Parent = parent
+    corner(f,12) stroke(f,1.2)
+
+    local lbl = Instance.new("TextLabel") lbl.Size = UDim2.new(0.7,0,1,0) lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamSemibold lbl.TextSize = 16 lbl.TextXAlignment = 0 lbl.TextColor3 = theme.text
+    lbl.Text = text lbl.Parent = f
+
+    local ind = Instance.new("Frame") ind.Size = UDim2.new(0,32,0,32) ind.Position = UDim2.new(1,-48,0.5,-16)
+    ind.BackgroundColor3 = Color3.fromRGB(70,70,85) ind.BorderSizePixel = 0 ind.Parent = f
+    corner(ind,16)
+
+    local state = false
+
+    local function update()
+        if state then
+            tween(ind,{BackgroundColor3 = theme.accent, Position = UDim2.new(1,-48-32-8,0.5,-16)})
+        else
+            tween(ind,{BackgroundColor3 = Color3.fromRGB(70,70,85), Position = UDim2.new(1,-48,0.5,-16)})
+        end
+        callback(state)
+    end
+
+    f.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then state = not state update() end end)
+
+    return f, function(v) state = v update() end
+end
+
+local function Slider(parent, title, minv, maxv, def, callback)
+    local f = Instance.new("Frame") f.Size = UDim2.new(1,0,0,68) f.BackgroundColor3 = theme.card f.Parent = parent
+    corner(f,12) stroke(f,1.2)
+
+    local lbl = Instance.new("TextLabel") lbl.Size = UDim2.new(1,0,0,26) lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.GothamSemibold lbl.TextSize = 15 lbl.TextXAlignment = 0 lbl.TextColor3 = theme.text
+    lbl.Text = title..": "..def lbl.Parent = f
+
+    local track = Instance.new("Frame") track.Size = UDim2.new(1,-12,0,10) track.Position = UDim2.new(0,6,0,38)
+    track.BackgroundColor3 = Color3.fromRGB(45,45,60) track.BorderSizePixel = 0 track.Parent = f
+    corner(track,5)
+
+    local fill = Instance.new("Frame") fill.Size = UDim2.new((def-minv)/(maxv-minv),0,1,0)
+    fill.BackgroundColor3 = theme.accent fill.BorderSizePixel = 0 fill.Parent = track corner(fill,5)
+
+    local knob = Instance.new("Frame") knob.Size = UDim2.new(0,28,0,28) knob.Position = UDim2.new((def-minv)/(maxv-minv),-14,0.5,-14)
+    knob.BackgroundColor3 = Color3.new(1,1,1) knob.BorderSizePixel = 0 knob.ZIndex = 10 knob.Parent = track
+    corner(knob,14) stroke(knob,2,theme.accent)
+
+    local dragging = false
+
+    knob.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true end end)
+    UIS.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
+
+    UIS.InputChanged:Connect(function(i)
+        if not dragging or i.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+        local rel = math.clamp((i.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+        local val = math.floor(minv + rel * (maxv - minv))
+        tween(knob,{Position = UDim2.new(rel,-14,0.5,-14)},0.1)
+        tween(fill,{Size = UDim2.new(rel,0,1,0)},0.1)
+        lbl.Text = title..": "..val
+        callback(val)
+    end)
+end
+
+do local p = tabPages.Movement
+
+    Slider(p, "Walk Speed", 0, 120, 16, function(v)
+        pcall(function() LocalPlayer.Character.Humanoid.WalkSpeed = v end)
+    end)
+
+    Slider(p, "Jump Power", 0, 90, 50, function(v)
+        pcall(function() LocalPlayer.Character.Humanoid.JumpPower = v end)
+    end)
+
+    local _, setFly = Toggle(p, "Fly", function(state)
+        if state then
+            print("Fly enabled")
+        else
+            print("Fly disabled")
+        end
+    end)
+
+    Slider(p, "Fly Speed", 0, 90, 50, function(v) print("Fly speed →",v) end)
+
+    Toggle(p, "Infinite Jump", function(state) end)
+end
+
+do local p = tabPages.Visuals
+
+    local nv, setNV = Toggle(p, "Night Vision (Green Tint)", function(state)
+        local cc = Lighting:FindFirstChild("NightVision") or Instance.new("ColorCorrectionEffect")
+        cc.Name = "NightVision" cc.Parent = Lighting
+        cc.TintColor = Color3.fromRGB(100,255,140) cc.Brightness = 0.4 cc.Contrast = 0.25 cc.Enabled = state
+    end)
+
+    local espColor = Color3.fromRGB(255,80,80)
+    local espInput = Instance.new("TextBox")
+    espInput.Size = UDim2.new(1,0,0,48) espInput.BackgroundColor3 = theme.card espInput.TextColor3 = theme.text
+    espInput.Font = Enum.Font.GothamSemibold espInput.TextSize = 16 espInput.PlaceholderText = "ESP Color (red, green, blue...)"
+    espInput.Text = "red" espInput.Parent = p corner(espInput,12) stroke(espInput)
+
+    local espOn = false
+    Toggle(p, "Player ESP", function(state)
+        espOn = state
+        print("ESP:", state, "color:", espColor)
+    end)
+
+    espInput.FocusLost:Connect(function()
+        local colors = {red=Color3.fromRGB(255,60,60), green=Color3.fromRGB(60,255,100), blue=Color3.fromRGB(80,140,255),
+                        yellow=Color3.fromRGB(255,220,60), purple=Color3.fromRGB(200,60,255), white=Color3.new(1,1,1)}
+        espColor = colors[espInput.Text:lower()] or espColor
+    end)
+
+    Toggle(p, "Xray (Transparency)", function(state)
+        for _,v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("BasePart") and not v.Parent:FindFirstChildWhichIsA("Humanoid") then
+                tween(v, {Transparency = state and 0.75 or 0}, 0.4)
+            end
+        end
+    end)
+end
+
+do local p = tabPages.Misc
+
+    local teleportList = Instance.new("ScrollingFrame")
+    teleportList.Size = UDim2.new(1,0,0,180) teleportList.BackgroundColor3 = theme.card
+    teleportList.BorderSizePixel = 0 teleportList.ScrollBarThickness = 6 teleportList.Parent = p
+    corner(teleportList,12) stroke(teleportList)
+
+    local tl = Instance.new("UIListLayout") tl.Padding = UDim.new(0,6) tl.Parent = teleportList
+
+    local function refreshTP()
+        for _,c in ipairs(teleportList:GetChildren()) do if c:IsA("GuiButton") then c:Destroy() end end
+        for _,pl in ipairs(Players:GetPlayers()) do
+            if pl == LocalPlayer then continue end
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1,0,0,38) b.BackgroundColor3 = theme.hover b.TextColor3 = theme.text
+            b.Font = Enum.Font.GothamSemibold b.TextSize = 15 b.Text = pl.DisplayName.."  ("..pl.Name..")"
+            b.Parent = teleportList corner(b,10)
+
+            b.MouseButton1Click:Connect(function()
+                local load = Instance.new("ScreenGui",playerGui)
+                local fr = Instance.new("Frame",load) fr.Size = UDim2.new(1,0,1,0) fr.BackgroundColor3 = Color3.new(0,0,0)
+                local txt = Instance.new("TextLabel",fr) txt.Size = UDim2.new(1,0,0.3,0) txt.Position = UDim2.new(0,0,0.35,0)
+                txt.BackgroundTransparency = 1 txt.TextColor3 = Color3.new(1,1,1) txt.TextSize = 60 txt.Text = "Teleporting..."
+                task.delay(2.8, load.Destroy, load)
+
+                task.delay(3, function()
+                    if LocalPlayer.Character and pl.Character then
+                        LocalPlayer.Character:PivotTo(pl.Character.HumanoidRootPart.CFrame * CFrame.new(0,4,0))
+                    end
+                end)
+            end)
+        end
+    end
+
+    local tpBtn = Instance.new("TextButton")
+    tpBtn.Size = UDim2.new(1,0,0,48) tpBtn.BackgroundColor3 = theme.accent_dark tpBtn.TextColor3 = Color3.new(1,1,1)
+    tpBtn.Font = Enum.Font.GothamBold tpBtn.TextSize = 17 tpBtn.Text = "Teleport Menu" tpBtn.Parent = p
+    corner(tpBtn,12)
+
+    tpBtn.MouseButton1Click:Connect(refreshTP)
+
+    Toggle(p, "Spectate Mode", function(state)
+        print("Spectate:", state)
+    end)
+end
+
+do local p = tabPages.Settings
+
+    local keyBox = Instance.new("TextBox")
+    keyBox.Size = UDim2.new(1,0,0,48) keyBox.BackgroundColor3 = theme.card keyBox.TextColor3 = theme.text
+    keyBox.Font = Enum.Font.GothamSemibold keyBox.TextSize = 16 keyBox.Text = "INSERT"
+    keyBox.PlaceholderText = "Toggle GUI key (INSERT, F1, etc.)" keyBox.Parent = p
+    corner(keyBox,12) stroke(keyBox)
+
+    local hideKey = Enum.KeyCode.Insert
+
+    keyBox.FocusLost:Connect(function()
+        local k = Enum.KeyCode[keyBox.Text:upper()] or Enum.KeyCode.Insert
+        hideKey = k
+    end)
+
+    Toggle(p, "Show FPS / Info", function(state) end)
+
+    local del = Instance.new("TextButton")
+    del.Size = UDim2.new(1,0,0,48) del.BackgroundColor3 = Color3.fromRGB(190,40,40)
+    del.TextColor3 = Color3.new(1,1,1) del.Font = Enum.Font.GothamBold del.TextSize = 17
+    del.Text = "DESTROY GUI" del.Parent = p corner(del,12)
+
+    del.MouseButton1Click:Connect(function()
+        gui:Destroy()
+    end)
+
+    local info = Instance.new("TextLabel")
+    info.Size = UDim2.new(1,0,0,120) info.BackgroundTransparency = 1 info.TextColor3 = theme.text_dim
+    info.Font = Enum.Font.Gotham info.TextSize = 14 info.TextXAlignment = 0 info.TextYAlignment = 0
+    info.Text = "FPS: calculating...\nAccount Age: "..LocalPlayer.AccountAge.." days\n"
+    info.Parent = p
+
+    local last, frames = tick(), 0
+    RS.RenderStepped:Connect(function()
+        frames += 1
+        if tick() - last >= 1 then
+            info.Text = "FPS: "..frames.."\nAccount Age: "..LocalPlayer.AccountAge.." days\n"
+            frames, last = 0, tick()
+        end
+    end)
+end
+
+local showing = true
+UIS.InputBegan:Connect(function(i,gp)
+    if gp then return end
+    if i.KeyCode == hideKey then
+        showing = not showing
+        tween(main, {
+            Position = showing and UDim2.new(0.5,-280,0.5,-210) or UDim2.new(0.5,-280,1.5,0),
+            BackgroundTransparency = showing and 0 or 1
+        }, 0.6, Enum.EasingStyle.Back)
+    end
+end)
+
+main.Position = UDim2.new(0.5,-280,1.5,0) main.BackgroundTransparency = 1
+task.delay(0.08, function()
+    tween(main, {Position = UDim2.new(0.5,-280,0.5,-210), BackgroundTransparency = 0}, 0.75, Enum.EasingStyle.Back)
+end)
